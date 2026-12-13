@@ -182,10 +182,15 @@ function nuovaCommessaVuota() {
   document.getElementById("comm-data").value = new Date().toISOString().split("T")[0];
   document.getElementById("select-cliente-rapido").value = "";
   document.getElementById("comm-cliente-nome").value = "";
-  document.getElementById("comm-cliente-contatto").value = "";
-  document.getElementById("comm-cliente-dati").value = "";
+  document.getElementById("comm-cliente-tel").value = "";
+  document.getElementById("comm-cliente-email").value = "";
+  document.getElementById("comm-cliente-piva").value = "";
+  document.getElementById("comm-cliente-cf").value = "";
+  document.getElementById("comm-cliente-indirizzo").value = "";
   document.getElementById("comm-veicolo").value = "";
+  document.getElementById("comm-gruppo-frigo").value = "";
   document.getElementById("comm-targa").value = "";
+  if (document.getElementById("comm-km")) document.getElementById("comm-km").value = "";
   document.getElementById("comm-guasto").value = "";
   document.getElementById("comm-note").value = "";
   
@@ -319,11 +324,22 @@ async function salvaCommessa() {
     return;
   }
 
+  const telCliente = document.getElementById("comm-cliente-tel").value.trim();
+  const emailCliente = document.getElementById("comm-cliente-email").value.trim();
+  const pivaCliente = document.getElementById("comm-cliente-piva").value.trim();
+  const cfCliente = document.getElementById("comm-cliente-cf").value.trim();
+  const indirizzoCliente = document.getElementById("comm-cliente-indirizzo").value.trim();
+  const veicolo = document.getElementById("comm-veicolo").value.trim();
+  const gruppoFrigo = document.getElementById("comm-gruppo-frigo").value.trim();
+  const kmVal = document.getElementById("comm-km") ? document.getElementById("comm-km").value.trim() : "";
+
   aggiornaOInserisciCliente({
     nome: nomeCliente,
-    telefono: document.getElementById("comm-cliente-contatto").value.trim(),
-    email: "",
-    dati: document.getElementById("comm-cliente-dati").value.trim()
+    telefono: telCliente,
+    email: emailCliente,
+    piva: pivaCliente,
+    cf: cfCliente,
+    indirizzo: indirizzoCliente
   });
 
   const datiCommessa = {
@@ -331,10 +347,15 @@ async function salvaCommessa() {
     numero: document.getElementById("comm-numero").value.trim(),
     data: document.getElementById("comm-data").value,
     clienteNome: nomeCliente,
-    clienteContatto: document.getElementById("comm-cliente-contatto").value.trim(),
-    clienteDati: document.getElementById("comm-cliente-dati").value.trim(),
-    veicolo: document.getElementById("comm-veicolo").value.trim(),
+    clienteTel: telCliente,
+    clienteEmail: emailCliente,
+    clientePiva: pivaCliente,
+    clienteCf: cfCliente,
+    clienteIndirizzo: indirizzoCliente,
+    veicolo: veicolo,
+    gruppoFrigo: gruppoFrigo,
     targa: targa,
+    km: kmVal,
     guasto: document.getElementById("comm-guasto").value.trim(),
     note: document.getElementById("comm-note").value.trim(),
     righe: JSON.parse(JSON.stringify(righeCorrenti))
@@ -376,7 +397,7 @@ function filtraCommesse() {
     div.innerHTML = `
       <div class="list-item-info">
         <strong>${escapeHtml(c.numero)}</strong> — Targa: <strong>${escapeHtml(c.targa)}</strong> (${escapeHtml(c.data)})
-        <div class="list-item-sub">Cliente: <b>${escapeHtml(c.clienteNome)}</b> | Mezzo: ${escapeHtml(c.veicolo || "-")}</div>
+        <div class="list-item-sub">Cliente: <b>${escapeHtml(c.clienteNome)}</b> | Veicolo: ${escapeHtml(c.veicolo || "-")} | Gruppo Frigo: ${escapeHtml(c.gruppoFrigo || "-")} | Km: ${escapeHtml(c.km || "-")}</div>
         <div class="list-item-sub">Guasto: ${escapeHtml(c.guasto || "Non specificato")} (${(c.righe || []).length} voci)</div>
       </div>
       <div class="btn-row">
@@ -395,11 +416,16 @@ function apriCommessa(id) {
   commessaCorrenteId = c.id;
   document.getElementById("comm-numero").value = c.numero;
   document.getElementById("comm-data").value = c.data;
-  document.getElementById("comm-cliente-nome").value = c.clienteNome;
-  document.getElementById("comm-cliente-contatto").value = c.clienteContatto;
-  document.getElementById("comm-cliente-dati").value = c.clienteDati;
-  document.getElementById("comm-veicolo").value = c.veicolo;
-  document.getElementById("comm-targa").value = c.targa;
+  document.getElementById("comm-cliente-nome").value = c.clienteNome || "";
+  document.getElementById("comm-cliente-tel").value = c.clienteTel || c.clienteContatto || "";
+  document.getElementById("comm-cliente-email").value = c.clienteEmail || "";
+  document.getElementById("comm-cliente-piva").value = c.clientePiva || "";
+  document.getElementById("comm-cliente-cf").value = c.clienteCf || "";
+  document.getElementById("comm-cliente-indirizzo").value = c.clienteIndirizzo || c.clienteDati || "";
+  document.getElementById("comm-veicolo").value = c.veicolo || "";
+  document.getElementById("comm-gruppo-frigo").value = c.gruppoFrigo || "";
+  document.getElementById("comm-targa").value = c.targa || "";
+  if (document.getElementById("comm-km")) document.getElementById("comm-km").value = c.km || "";
   document.getElementById("comm-guasto").value = c.guasto;
   document.getElementById("comm-note").value = c.note;
   righeCorrenti = JSON.parse(JSON.stringify(c.righe || []));
@@ -430,9 +456,12 @@ function popolaSelectClienti() {
 function selezionaClienteEsistente(id) {
   const cli = db.clienti.find(c => c.id === id);
   if (!cli) return;
-  document.getElementById("comm-cliente-nome").value = cli.nome;
-  document.getElementById("comm-cliente-contatto").value = [cli.telefono, cli.email].filter(Boolean).join(" - ");
-  document.getElementById("comm-cliente-dati").value = cli.dati;
+  document.getElementById("comm-cliente-nome").value = cli.nome || "";
+  document.getElementById("comm-cliente-tel").value = cli.telefono || "";
+  document.getElementById("comm-cliente-email").value = cli.email || "";
+  document.getElementById("comm-cliente-piva").value = cli.piva || "";
+  document.getElementById("comm-cliente-cf").value = cli.cf || "";
+  document.getElementById("comm-cliente-indirizzo").value = cli.indirizzo || cli.dati || "";
 }
 
 async function salvaClienteManuale() {
@@ -446,13 +475,17 @@ async function salvaClienteManuale() {
     nome: nome,
     telefono: document.getElementById("cli-tel").value.trim(),
     email: document.getElementById("cli-email").value.trim(),
-    dati: document.getElementById("cli-dati").value.trim()
+    piva: document.getElementById("cli-piva").value.trim(),
+    cf: document.getElementById("cli-cf").value.trim(),
+    indirizzo: document.getElementById("cli-indirizzo").value.trim()
   });
 
   document.getElementById("cli-nome").value = "";
   document.getElementById("cli-tel").value = "";
   document.getElementById("cli-email").value = "";
-  document.getElementById("cli-dati").value = "";
+  document.getElementById("cli-piva").value = "";
+  document.getElementById("cli-cf").value = "";
+  document.getElementById("cli-indirizzo").value = "";
 
   await salvaDB();
   popolaSelectClienti();
@@ -500,7 +533,7 @@ function renderListaClienti() {
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
         <div>
           <strong>${escapeHtml(cli.nome)}</strong>
-          <div class="list-item-sub">📞 ${escapeHtml(cli.telefono || "-")} | ✉️ ${escapeHtml(cli.email || "-")} | ${escapeHtml(cli.dati || "")}</div>
+          <div class="list-item-sub">📞 ${escapeHtml(cli.telefono || "-")} | ✉️ ${escapeHtml(cli.email || "-")} | P.IVA: ${escapeHtml(cli.piva || "-")} | CF: ${escapeHtml(cli.cf || "-")} | 📍 ${escapeHtml(cli.indirizzo || cli.dati || "-")}</div>
         </div>
         <button class="btn btn-small" onclick="usaClienteInNuovaCommessa('${cli.id}')">+ Nuova Commessa</button>
       </div>
@@ -554,6 +587,15 @@ async function gestisciImmagineSelezionata(event) {
       if (risultato.veicolo && !document.getElementById("comm-veicolo").value) {
         document.getElementById("comm-veicolo").value = risultato.veicolo;
       }
+      if (risultato.gruppo_frigo && !document.getElementById("comm-gruppo-frigo").value) {
+        document.getElementById("comm-gruppo-frigo").value = risultato.gruppo_frigo;
+      }
+    }
+    else if (modalitaScansione === "km") {
+      if (risultato.km !== undefined && risultato.km !== null && risultato.km !== "") {
+        const kmPulito = String(risultato.km).replace(/[^0-9]/g, "");
+        if (kmPulito) document.getElementById("comm-km").value = kmPulito;
+      }
     } 
     else if (modalitaScansione === "articolo") {
       inserisciOSommaArticolo({
@@ -578,7 +620,10 @@ async function gestisciImmagineSelezionata(event) {
       if (risultato.nome) document.getElementById("cli-nome").value = risultato.nome;
       if (risultato.telefono) document.getElementById("cli-tel").value = risultato.telefono;
       if (risultato.email) document.getElementById("cli-email").value = risultato.email;
-      if (risultato.dati) document.getElementById("cli-dati").value = risultato.dati;
+      if (risultato.piva) document.getElementById("cli-piva").value = risultato.piva;
+      if (risultato.cf) document.getElementById("cli-cf").value = risultato.cf;
+      if (risultato.indirizzo) document.getElementById("cli-indirizzo").value = risultato.indirizzo;
+      if (!risultato.indirizzo && risultato.dati) document.getElementById("cli-indirizzo").value = risultato.dati;
     }
 
   } catch (err) {
@@ -620,13 +665,15 @@ function comprimiImmagineBase64(file, maxWidth) {
 async function analizzaConGemini(base64Image, tipo) {
   let prompt = "";
   if (tipo === "targa") {
-    prompt = `Estrai la targa del veicolo (e se visibile marca/modello) da questa foto. Rispondi SOLO in JSON valido: {"targa": "...", "veicolo": "..."}`;
+    prompt = `Estrai la targa del veicolo, marca/modello del veicolo e eventuale gruppo frigorifero da questa foto. Rispondi SOLO in JSON valido: {"targa": "...", "veicolo": "...", "gruppo_frigo": "..."}`;
+  } else if (tipo === "km") {
+    prompt = `Leggi il contachilometri / odometro da questa foto del cruscotto o quadro strumenti. Estrai solo il valore numerico intero dei chilometri (senza spazi, punti o lettere). Rispondi SOLO in JSON valido: {"km": 123456}`;
   } else if (tipo === "articolo") {
     prompt = `Leggi l'etichetta o il ricambio in foto. Estrai codice articolo, descrizione chiara in italiano, eventuale quantità esplicita scritta e unità tra [pezzi, grammi, kili, litri, centimetro, metro, minuti, ore]. Rispondi SOLO in JSON valido: {"codice": "...", "descrizione": "...", "quantita": 1, "quantitaEsplicita": false, "unita": "pezzi"}`;
   } else if (tipo === "bolla") {
     prompt = `Leggi tutti gli articoli presenti in questa bolla/documento di trasporto. Per ogni riga estrai codice articolo, descrizione, quantità numerica (quantitaEsplicita: true se scritta sul documento, altrimenti false) e unità tra [pezzi, grammi, kili, litri, centimetro, metro, minuti, ore]. Rispondi SOLO in JSON valido: {"articoli": [{"codice": "...", "descrizione": "...", "quantita": 1, "quantitaEsplicita": true, "unita": "pezzi"}]}`;
   } else if (tipo === "cliente") {
-    prompt = `Leggi i dati anagrafici da questo biglietto da visita o intestazione stampata. Rispondi SOLO in JSON valido: {"nome": "...", "telefono": "...", "email": "...", "dati": "indirizzo, P.IVA o CF"}`;
+    prompt = `Leggi i dati anagrafici da questo biglietto da visita o intestazione stampata. Rispondi SOLO in JSON valido: {"nome": "...", "telefono": "...", "email": "...", "piva": "...", "cf": "...", "indirizzo": "..."}`;
   }
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${db.impostazioni.apiKey}`;
