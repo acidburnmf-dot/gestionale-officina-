@@ -644,12 +644,33 @@ async function analizzaConGemini(base64Image, tipo) {
     })
   });
 
-  if (!response.ok) {
-    throw new Error("API Key non valida o limite giornaliero raggiunto.");
+  const rawText = await response.text();
+  let data = null;
+  try {
+    data = JSON.parse(rawText);
+  } catch (_) {
+    // Risposta non in formato JSON
   }
 
-  const data = await response.json();
-  const testoJson = data.candidates[0].content.parts[0].text;
+  if (!response.ok) {
+    const googleMsg = data && data.error && data.error.message
+      ? `${data.error.message} (HTTP ${response.status})`
+      : `Errore HTTP ${response.status}: ${rawText.slice(0, 300)}`;
+    throw new Error(googleMsg);
+  }
+
+  const testoJson = data &&
+    data.candidates &&
+    data.candidates[0] &&
+    data.candidates[0].content &&
+    data.candidates[0].content.parts &&
+    data.candidates[0].content.parts[0] &&
+    data.candidates[0].content.parts[0].text;
+
+  if (!testoJson) {
+    throw new Error("Risposta ricevuta da Google senza testo valido.");
+  }
+
   return JSON.parse(testoJson);
 }
 
