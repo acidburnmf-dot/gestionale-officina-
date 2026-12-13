@@ -629,7 +629,7 @@ async function analizzaConGemini(base64Image, tipo) {
     prompt = `Leggi i dati anagrafici da questo biglietto da visita o intestazione stampata. Rispondi SOLO in JSON valido: {"nome": "...", "telefono": "...", "email": "...", "dati": "indirizzo, P.IVA o CF"}`;
   }
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${db.impostazioni.apiKey}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${db.impostazioni.apiKey}`;
   const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
