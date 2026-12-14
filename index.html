@@ -13,109 +13,130 @@
     <h1>🔧 Gestionale Commesse</h1>
     <div style="display:flex; align-items:center; gap:8px;">
       <span id="badge-sync" class="sync-badge" title="Stato sincronizzazione">⚪ Locale</span>
-      <button class="btn-icon" onclick="apriImpostazioni()" title="Impostazioni Azienda, API e Cloud">⚙️</button>
+      <button type="button" class="btn-icon" onclick="apriImpostazioni()" title="Impostazioni Azienda, API e Cloud">⚙️</button>
     </div>
   </header>
 
-  <!-- MENU A SCHEDE -->
+  <!-- MENU A SCHEDE: CLIENTI, COMMESSA, STORICO -->
   <nav class="tab-bar no-print">
-    <button class="tab-btn active" onclick="mostraSezione('commessa')">📝 Commessa</button>
-    <button class="tab-btn" onclick="mostraSezione('archivio')">🔍 Storico</button>
-    <button class="tab-btn" onclick="mostraSezione('clienti')">👥 Clienti</button>
+    <button type="button" class="tab-btn" data-sez="clienti" onclick="mostraSezione('clienti')">👥 Clienti</button>
+    <button type="button" class="tab-btn active" data-sez="commessa" onclick="mostraSezione('commessa')">📝 Commessa</button>
+    <button type="button" class="tab-btn" data-sez="archivio" onclick="mostraSezione('archivio')">🔍 Storico</button>
   </nav>
 
   <!-- =========================================================
        SEZIONE 1: CREAZIONE / MODIFICA COMMESSA
        ========================================================= -->
-  <main id="sez-commessa" class="container">
+  <main id="sez-commessa" class="container compact-layout">
     
-    <!-- INTESTAZIONE AZIENDA + NUMERO PROGRESSIVO -->
-    <div class="card modello-header">
+    <!-- INTESTAZIONE AZIENDA + NUMERO PROGRESSIVO + STATO -->
+    <div class="card modello-header compact-card">
       <div class="azienda-box" id="box-intestazione-azienda"></div>
       <div class="commessa-meta">
-        <div class="badge-anno">COMMESSA N° <input type="text" id="comm-numero" class="input-inline bold" style="width: 115px;"></div>
+        <div class="badge-anno">COMMESSA N° <input type="text" id="comm-numero" class="input-inline bold" style="width: 105px;"></div>
         <div>Data: <input type="date" id="comm-data" class="input-inline"></div>
+        <div class="no-print">
+          Stato:
+          <select id="comm-stato" class="input-inline" onchange="aggiornaStatoCommessaUI()">
+            <option value="aperta">Aperta</option>
+            <option value="chiusa">Chiusa (Lavori terminati)</option>
+          </select>
+        </div>
+        <div id="print-stato-badge" class="print-only-stato"></div>
       </div>
     </div>
 
-    <!-- DATI CLIENTE & VEICOLO -->
-    <div class="card">
-      <div class="card-title-row">
-        <h3>👤 Cliente & Mezzo</h3>
-        <select id="select-cliente-rapido" onchange="selezionaClienteEsistente(this.value)">
-          <option value="">-- Seleziona cliente salvato --</option>
-        </select>
-      </div>
-
-      <div class="grid-2">
-        <div class="form-group">
-          <label>Cliente *</label>
-          <input type="text" id="comm-cliente-nome" placeholder="Es. Trasporti Rossi Srl">
-        </div>
-        <div class="form-group">
-          <label>Telefono</label>
-          <input type="text" id="comm-cliente-tel" placeholder="Es. 333 1234567">
-        </div>
-        <div class="form-group">
-          <label>Email</label>
-          <input type="email" id="comm-cliente-email" placeholder="Es. info@trasportirossi.it">
-        </div>
-        <div class="form-group">
-          <label>P.IVA</label>
-          <input type="text" id="comm-cliente-piva" placeholder="Es. 01234567890">
-        </div>
-        <div class="form-group">
-          <label>Codice Fiscale</label>
-          <input type="text" id="comm-cliente-cf" placeholder="Es. RSSMRA80A01B157X">
-        </div>
-        <div class="form-group">
-          <label>Indirizzo</label>
-          <input type="text" id="comm-cliente-indirizzo" placeholder="Es. Via Roma 10, Brescia">
-        </div>
-        <div class="form-group">
-          <label>Modello Veicolo</label>
-          <input type="text" id="comm-veicolo" placeholder="Es. Iveco Stralis">
-        </div>
-        <div class="form-group">
-          <label>Gruppo Frigo</label>
-          <input type="text" id="comm-gruppo-frigo" placeholder="Es. Thermo King SLXi 300">
-        </div>
-      </div>
-
-      <!-- TARGA + CHILOMETRI CON SCANSIONE FOTO / GALLERIA -->
-      <div class="grid-2">
-        <div class="form-group targa-row" style="margin-bottom:0;">
-          <div style="flex: 1;">
-            <label>Targa Mezzo *</label>
-            <input type="text" id="comm-targa" class="input-targa" placeholder="AA 000 BB">
-          </div>
-          <div class="foto-actions no-print">
-            <button class="btn btn-cam" onclick="avviaScansione('targa', 'camera')">📷 Scatta Targa</button>
-            <button class="btn btn-gal" onclick="avviaScansione('targa', 'galleria')">🖼️ Galleria</button>
-          </div>
+    <!-- DATI CLIENTE E DATI MEZZO SEPARATI E COMPATTI -->
+    <div class="split-2">
+      <!-- BOX CLIENTE -->
+      <div class="card compact-card">
+        <div class="card-title-row">
+          <h3>👤 Dati Cliente</h3>
+          <select id="select-cliente-rapido" class="no-print" onchange="selezionaClienteEsistente(this.value)">
+            <option value="">-- Seleziona cliente salvato --</option>
+          </select>
         </div>
 
-        <div class="form-group targa-row" style="margin-bottom:0;">
-          <div style="flex: 1;">
-            <label>Chilometri (Km)</label>
-            <input type="number" step="1" min="0" id="comm-km" placeholder="Es. 425000">
+        <div class="grid-2 compact-grid">
+          <div class="form-group">
+            <label>Cliente *</label>
+            <input type="text" id="comm-cliente-nome" placeholder="Es. Trasporti Rossi Srl">
           </div>
-          <div class="foto-actions no-print">
-            <button class="btn btn-cam" onclick="avviaScansione('km', 'camera')">📷 Foto Km</button>
-            <button class="btn btn-gal" onclick="avviaScansione('km', 'galleria')">🖼️ Galleria</button>
+          <div class="form-group">
+            <label>Telefono</label>
+            <input type="text" id="comm-cliente-tel" placeholder="Es. 333 1234567">
+          </div>
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" id="comm-cliente-email" placeholder="Es. info@trasportirossi.it">
+          </div>
+          <div class="form-group">
+            <label>P.IVA</label>
+            <input type="text" id="comm-cliente-piva" placeholder="Es. 01234567890">
+          </div>
+          <div class="form-group">
+            <label>Codice Fiscale</label>
+            <input type="text" id="comm-cliente-cf" placeholder="Es. RSSMRA80A01B157X">
+          </div>
+          <div class="form-group">
+            <label>Indirizzo</label>
+            <input type="text" id="comm-cliente-indirizzo" placeholder="Es. Via Roma 10, Brescia">
           </div>
         </div>
       </div>
 
-      <!-- TIPOLOGIA DI GUASTO -->
-      <div class="form-group">
-        <label>Tipologia di Guasto / Intervento Segnalato</label>
-        <textarea id="comm-guasto" rows="2" placeholder="Descrivi il guasto riscontrato o richiesto dal cliente..."></textarea>
+      <!-- BOX MEZZO -->
+      <div class="card compact-card">
+        <div class="card-title-row">
+          <h3>🚛 Dati Mezzo</h3>
+        </div>
+
+        <div class="grid-2 compact-grid">
+          <div class="form-group">
+            <label>Modello Veicolo</label>
+            <input type="text" id="comm-veicolo" placeholder="Es. Iveco Stralis">
+          </div>
+          <div class="form-group">
+            <label>Gruppo Frigo</label>
+            <input type="text" id="comm-gruppo-frigo" placeholder="Es. Thermo King SLXi 300">
+          </div>
+        </div>
+
+        <!-- TARGA + CHILOMETRI CON SCANSIONE FOTO / GALLERIA -->
+        <div class="grid-2 compact-grid">
+          <div class="form-group targa-row" style="margin-bottom:0;">
+            <div style="flex: 1;">
+              <label>Targa Mezzo *</label>
+              <input type="text" id="comm-targa" class="input-targa" placeholder="AA 000 BB">
+            </div>
+            <div class="foto-actions no-print">
+              <button type="button" class="btn btn-cam btn-xs" onclick="avviaScansione('targa', 'camera')">📷</button>
+              <button type="button" class="btn btn-gal btn-xs" onclick="avviaScansione('targa', 'galleria')">🖼️</button>
+            </div>
+          </div>
+
+          <div class="form-group targa-row" style="margin-bottom:0;">
+            <div style="flex: 1;">
+              <label>Chilometri (Km)</label>
+              <input type="number" step="1" min="0" id="comm-km" placeholder="Es. 425000">
+            </div>
+            <div class="foto-actions no-print">
+              <button type="button" class="btn btn-cam btn-xs" onclick="avviaScansione('km', 'camera')">📷</button>
+              <button type="button" class="btn btn-gal btn-xs" onclick="avviaScansione('km', 'galleria')">🖼️</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TIPOLOGIA DI GUASTO -->
+        <div class="form-group" style="margin-top:6px; margin-bottom:0;">
+          <label>Tipologia di Guasto / Intervento Segnalato</label>
+          <textarea id="comm-guasto" rows="2" placeholder="Descrivi il guasto riscontrato o richiesto dal cliente..."></textarea>
+        </div>
       </div>
     </div>
 
     <!-- ACQUISIZIONE RAPIDA DA FOTO (ARTICOLO SINGOLO O BOLLA MULTI-RIGA) -->
-    <div class="card scan-panel no-print">
+    <div class="card scan-panel compact-card no-print">
       <h3>📸 Inserimento Rapido da Fotocamera o Galleria</h3>
       <p class="hint">Leggi codice/descrizione da etichetta ricambio oppure importa un'intera bolla fornitore.</p>
       
@@ -123,36 +144,36 @@
         <div class="scan-box">
           <strong>1. Singolo Articolo / Etichetta</strong>
           <div class="btn-row">
-            <button class="btn btn-cam" onclick="avviaScansione('articolo', 'camera')">📷 Foto</button>
-            <button class="btn btn-gal" onclick="avviaScansione('articolo', 'galleria')">🖼️ Galleria</button>
+            <button type="button" class="btn btn-cam" onclick="avviaScansione('articolo', 'camera')">📷 Foto</button>
+            <button type="button" class="btn btn-gal" onclick="avviaScansione('articolo', 'galleria')">🖼️ Galleria</button>
           </div>
         </div>
         <div class="scan-box">
           <strong>2. Bolla Fornitore (Più Articoli)</strong>
           <div class="btn-row">
-            <button class="btn btn-cam" onclick="avviaScansione('bolla', 'camera')">📷 Foto Bolla</button>
-            <button class="btn btn-gal" onclick="avviaScansione('bolla', 'galleria')">🖼️ Galleria</button>
+            <button type="button" class="btn btn-cam" onclick="avviaScansione('bolla', 'camera')">📷 Foto Bolla</button>
+            <button type="button" class="btn btn-gal" onclick="avviaScansione('bolla', 'galleria')">🖼️ Galleria</button>
           </div>
         </div>
       </div>
       <div id="stato-ocr" class="ocr-status hidden">⏳ Analisi immagine in corso...</div>
     </div>
 
-    <!-- TABELLA MATERIALI E MANODOPERA -->
-    <div class="card">
+    <!-- TABELLA MATERIALI E MANODOPERA COMPATTA -->
+    <div class="card compact-card">
       <div class="card-title-row">
         <h3>🛠️ Materiali Impiegati & Manodopera</h3>
-        <button class="btn btn-small no-print" onclick="aggiungiRigaVuota()">+ Aggiungi Riga</button>
+        <button type="button" class="btn btn-small no-print" onclick="aggiungiRigaVuota()">+ Riga</button>
       </div>
 
       <div class="table-responsive">
-        <table id="tabella-righe">
+        <table id="tabella-righe" class="compact-table">
           <thead>
             <tr>
               <th style="width: 18%;">Codice</th>
               <th style="width: 44%;">Descrizione Articolo / Lavoro</th>
-              <th style="width: 16%;">Q.tà</th>
-              <th style="width: 16%;">Unità</th>
+              <th style="width: 14%;">Q.tà</th>
+              <th style="width: 18%;">Unità</th>
               <th class="no-print" style="width: 6%;"></th>
             </tr>
           </thead>
@@ -162,28 +183,32 @@
     </div>
 
     <!-- NOTE FINALI E SALVATAGGIO -->
-    <div class="card">
+    <div class="card compact-card">
       <div class="form-group">
         <label>Note Tecniche / Lavori Eseguiti</label>
         <textarea id="comm-note" rows="2" placeholder="Es. Prova tenuta azoto OK, ricarica gas R452A..."></textarea>
       </div>
 
       <div class="action-bar no-print">
-        <button class="btn btn-primary" onclick="salvaCommessa()">💾 Salva Commessa</button>
-        <button class="btn btn-secondary" onclick="window.print()">🖨️ Stampa / PDF</button>
-        <button class="btn btn-outline" onclick="nuovaCommessaVuota()">📄 Nuova</button>
+        <button type="button" class="btn btn-primary" onclick="salvaCommessa()">💾 Salva Commessa</button>
+        <button type="button" class="btn btn-success" onclick="chiudiCommessaCompletata()">✅ Chiudi Commessa</button>
+        <button type="button" class="btn btn-secondary" onclick="window.print()">🖨️ Stampa / PDF</button>
+        <button type="button" class="btn btn-outline" onclick="nuovaCommessaVuota()">📄 Nuova</button>
       </div>
     </div>
   </main>
 
   <!-- =========================================================
-       SEZIONE 2: STORICO E RICERCA COMMESSE
+       SEZIONE 2: STORICO COMMESSE CHIUSE
        ========================================================= -->
   <section id="sez-archivio" class="container hidden no-print">
     <div class="card">
       <div class="card-title-row">
-        <h3>🔍 Ricerca Commesse</h3>
-        <button class="btn btn-small" onclick="sincronizzaDaCloud(true)">🔄 Aggiorna da Google</button>
+        <div>
+          <h3>🔍 Storico Commesse Chiuse</h3>
+          <small class="hint">Vengono mostrate solo le commesse con lavori terminati (stato: Chiusa).</small>
+        </div>
+        <button type="button" class="btn btn-small" onclick="sincronizzaDaCloud(true)">🔄 Aggiorna da Google</button>
       </div>
       <input type="text" id="input-ricerca-commessa" onkeyup="filtraCommesse()" placeholder="Cerca per Cliente, Targa o Numero Commessa (es. 2026-001)...">
       <div id="lista-commesse" class="list-container"></div>
@@ -198,8 +223,8 @@
       <div class="card-title-row">
         <h3>👥 Nuovo Cliente / Biglietto da Visita</h3>
         <div class="btn-row">
-          <button class="btn btn-cam" onclick="avviaScansione('cliente', 'camera')">📷 Foto Biglietto</button>
-          <button class="btn btn-gal" onclick="avviaScansione('cliente', 'galleria')">🖼️ Galleria</button>
+          <button type="button" class="btn btn-cam" onclick="avviaScansione('cliente', 'camera')">📷 Foto Biglietto</button>
+          <button type="button" class="btn btn-gal" onclick="avviaScansione('cliente', 'galleria')">🖼️ Galleria</button>
         </div>
       </div>
 
@@ -229,7 +254,7 @@
           <input type="text" id="cli-indirizzo" placeholder="Via, CAP, Città">
         </div>
       </div>
-      <button class="btn btn-primary" onclick="salvaClienteManuale()">💾 Salva Cliente in Rubrica</button>
+      <button type="button" class="btn btn-primary" onclick="salvaClienteManuale()">💾 Salva Cliente in Rubrica</button>
     </div>
 
     <div class="card">
@@ -246,7 +271,7 @@
     <div class="modal-content">
       <div class="card-title-row">
         <h3>⚙️ Configurazione Modello & Cloud</h3>
-        <button class="btn-icon" onclick="chiudiImpostazioni()">✖</button>
+        <button type="button" class="btn-icon" onclick="chiudiImpostazioni()">✖</button>
       </div>
 
       <div class="form-group">
@@ -264,14 +289,14 @@
         <input type="text" id="set-syncurl" placeholder="https://script.google.com/macros/s/.../exec">
       </div>
 
-      <button class="btn btn-primary" style="width:100%;" onclick="salvaImpostazioni()">💾 Salva Impostazioni</button>
-      <button class="btn btn-secondary" style="width:100%; margin-top:8px;" onclick="sincronizzaDaCloud(true)">🔄 Sincronizza Ora con Google Sheets</button>
+      <button type="button" class="btn btn-primary" style="width:100%;" onclick="salvaImpostazioni()">💾 Salva Impostazioni</button>
+      <button type="button" class="btn btn-secondary" style="width:100%; margin-top:8px;" onclick="sincronizzaDaCloud(true)">🔄 Sincronizza Ora con Google Sheets</button>
 
       <hr style="margin:14px 0; border:0; border-top:1px solid #cbd5e1;">
       <h4>📦 Backup Manuale di Sicurezza (JSON)</h4>
       <div class="btn-row">
-        <button class="btn btn-outline" style="flex:1;" onclick="esportaBackup()">⬇️ Esporta File</button>
-        <button class="btn btn-outline" style="flex:1;" onclick="document.getElementById('file-import').click()">⬆️ Ripristina File</button>
+        <button type="button" class="btn btn-outline" style="flex:1;" onclick="esportaBackup()">⬇️ Esporta File</button>
+        <button type="button" class="btn btn-outline" style="flex:1;" onclick="document.getElementById('file-import').click()">⬆️ Ripristina File</button>
         <input type="file" id="file-import" accept=".json" class="hidden" onchange="importaBackup(event)">
       </div>
     </div>

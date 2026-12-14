@@ -24,7 +24,7 @@ let db = {
 
 let commessaCorrenteId = null;
 let righeCorrenti = [];
-let modalitaScansione = ""; // 'targa' | 'articolo' | 'bolla' | 'cliente'
+let modalitaScansione = ""; // 'targa' | 'km' | 'articolo' | 'bolla' | 'cliente'
 
 // =========================================================
 // INIZIALIZZAZIONE E SINCRONIZZAZIONE CLOUD (GOOGLE SHEETS)
@@ -49,7 +49,10 @@ function caricaDBLocale() {
       db = {
         impostazioni: { ...db.impostazioni, ...(parsed.impostazioni || {}) },
         clienti: Array.isArray(parsed.clienti) ? parsed.clienti : [],
-        commesse: Array.isArray(parsed.commesse) ? parsed.commesse : []
+        commesse: Array.isArray(parsed.commesse) ? parsed.commesse.map(c => ({
+          ...c,
+          stato: c.stato === "chiusa" ? "chiusa" : "aperta"
+        })) : []
       };
     } catch (e) {
       console.error("Errore lettura cache locale:", e);
@@ -63,10 +66,8 @@ function aggiornaBadgeSync(testo) {
 }
 
 async function salvaDB() {
-  // 1. Salva sempre istantaneamente nel dispositivo (funziona anche offline)
   localStorage.setItem("gestionale_officina_db", JSON.stringify(db));
 
-  // 2. Se configurato l'URL Google Apps Script, sincronizza automaticamente sul Foglio Google
   if (db.impostazioni.syncUrl) {
     aggiornaBadgeSync("⏳ Invio...");
     try {
@@ -109,7 +110,12 @@ async function sincronizzaDaCloud(mostraAvviso) {
         db.impostazioni.apiKey = apiKeyCorrente;
       }
       if (Array.isArray(json.data.clienti)) db.clienti = json.data.clienti;
-      if (Array.isArray(json.data.commesse)) db.commesse = json.data.commesse;
+      if (Array.isArray(json.data.commesse)) {
+        db.commesse = json.data.commesse.map(c => ({
+          ...c,
+          stato: c.stato === "chiusa" ? "chiusa" : "aperta"
+        }));
+      }
 
       localStorage.setItem("gestionale_officina_db", JSON.stringify(db));
       aggiornaHeaderAzienda();
@@ -135,7 +141,7 @@ function aggiornaHeaderAzienda() {
 }
 
 // =========================================================
-// NAVIGAZIONE TAB
+// NAVIGAZIONE TAB (ORDINE: CLIENTI, COMMESSA, STORICO)
 // =========================================================
 function mostraSezione(nome) {
   document.getElementById("sez-commessa").classList.add("hidden");
@@ -144,18 +150,37 @@ function mostraSezione(nome) {
 
   document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
 
-  if (nome === "commessa") {
+  if (nome === "clienti") {
+    document.getElementById("sez-clienti").classList.remove("hidden");
+    document.querySelector('.tab-btn[data-sez="clienti"]').classList.add("active");
+    renderListaClienti();
+  } else if (nome === "commessa") {
     document.getElementById("sez-commessa").classList.remove("hidden");
-    document.querySelectorAll(".tab-btn")[0].classList.add("active");
+    document.querySelector('.tab-btn[data-sez="commessa"]').classList.add("active");
   } else if (nome === "archivio") {
     document.getElementById("sez-archivio").classList.remove("hidden");
-    document.querySelectorAll(".tab-btn")[1].classList.add("active");
+    document.querySelector('.tab-btn[data-sez="archivio"]').classList.add("active");
     filtraCommesse();
-  } else if (nome === "clienti") {
-    document.getElementById("sez-clienti").classList.remove("hidden");
-    document.querySelectorAll(".tab-btn")[2].classList.add("active");
-    renderListaClienti();
   }
+}
+
+// =========================================================
+// STATO COMMESSA (APERTA / CHIUSA)
+// =========================================================
+function aggiornaStatoCommessaUI() {
+  const sel = document.getElementById("comm-stato");
+  const badgePrint = document.getElementById("print-stato-badge");
+  const stato = sel ? sel.value : "aperta";
+  if (badgePrint) {
+    badgePrint.textContent = stato === "chiusa" ? "STATO: CHIUSA (LAVORI TERMINATI)" : "STATO: APERTA";
+  }
+}
+
+async function chiudiCommessaCompletata() {
+  const sel = document.getElementById("comm-stato");
+  if (sel) sel.value = "chiusa";
+  aggiornaStatoCommessaUI();
+  await salvaCommessa("chiusa");
 }
 
 // =========================================================
@@ -180,6 +205,11 @@ function nuovaCommessaVuota() {
   commessaCorrenteId = null;
   document.getElementById("comm-numero").value = generaProssimoNumeroCommessa();
   document.getElementById("comm-data").value = new Date().toISOString().split("T")[0];
+  if (document.getElementById("comm-stato")) {
+    document.getElementById("comm-stato").value = "aperta";
+  }
+  aggiornaStatoCommessaUI();
+
   document.getElementById("select-cliente-rapido").value = "";
   document.getElementById("comm-cliente-nome").value = "";
   document.getElementById("comm-cliente-tel").value = "";
@@ -199,15 +229,16 @@ function nuovaCommessaVuota() {
 }
 
 // =========================================================
-// GESTIONE RIGHE MATERIALI & MANODOPERA (CON CONFERMA Q.TÀ)
+// GESTIONE RIGHE MATERIALI & MANODOPERA
 // =========================================================
 function renderTabellaRighe() {
   const tbody = document.getElementById("tbody-righe");
   tbody.innerHTML = "";
 
   righeCorrenti.forEach((riga, index) => {
+    const unitaVal = UNITA_MISURA.includes(riga.unita) ? riga.unita : "pezzi";
     const optionsUnita = UNITA_MISURA.map(u => 
-      `<option value="${u}" ${riga.unita === u ? "selected" : ""}>${u}</option>`
+      `<option value="${u}" ${unitaVal === u ? "selected" : ""}>${u}</option>`
     ).join("");
 
     const tr = document.createElement("tr");
@@ -220,12 +251,13 @@ function renderTabellaRighe() {
                onchange="richiediConfermaQuantita(${index}, this)">
       </td>
       <td>
-        <select onchange="aggiornaCampoRiga(${index}, 'unita', this.value)">
+        <select class="hide-on-print" onchange="aggiornaCampoRiga(${index}, 'unita', this.value)">
           ${optionsUnita}
         </select>
+        <span class="print-only-val">${escapeHtml(unitaVal)}</span>
       </td>
       <td class="no-print" style="text-align:center;">
-        <button class="btn btn-danger" onclick="eliminaRiga(${index})">🗑️</button>
+        <button type="button" class="btn btn-danger" onclick="eliminaRiga(${index})">🗑️</button>
       </td>
     `;
     tbody.appendChild(tr);
@@ -244,6 +276,9 @@ function aggiungiRigaVuota() {
 
 function aggiornaCampoRiga(index, campo, valore) {
   righeCorrenti[index][campo] = valore;
+  if (campo === "unita") {
+    renderTabellaRighe();
+  }
 }
 
 function richiediConfermaQuantita(index, inputEl) {
@@ -313,9 +348,9 @@ function inserisciOSommaArticolo(nuovoArt) {
 }
 
 // =========================================================
-// SALVATAGGIO & RICERCA COMMESSE
+// SALVATAGGIO & STORICO (SOLO COMMESSE CHIUSE)
 // =========================================================
-async function salvaCommessa() {
+async function salvaCommessa(statoForzato = null) {
   const nomeCliente = document.getElementById("comm-cliente-nome").value.trim();
   const targa = document.getElementById("comm-targa").value.trim().toUpperCase();
 
@@ -323,6 +358,11 @@ async function salvaCommessa() {
     alert("Inserisci almeno il Nome Cliente e la Targa del mezzo.");
     return;
   }
+
+  const statoSelect = document.getElementById("comm-stato");
+  const stato = statoForzato || (statoSelect ? statoSelect.value : "aperta");
+  if (statoSelect) statoSelect.value = stato;
+  aggiornaStatoCommessaUI();
 
   const telCliente = document.getElementById("comm-cliente-tel").value.trim();
   const emailCliente = document.getElementById("comm-cliente-email").value.trim();
@@ -346,6 +386,7 @@ async function salvaCommessa() {
     id: commessaCorrenteId || Date.now().toString(),
     numero: document.getElementById("comm-numero").value.trim(),
     data: document.getElementById("comm-data").value,
+    stato: stato, // 'aperta' | 'chiusa'
     clienteNome: nomeCliente,
     clienteTel: telCliente,
     clienteEmail: emailCliente,
@@ -371,7 +412,13 @@ async function salvaCommessa() {
 
   await salvaDB();
   popolaSelectClienti();
-  alert(`✅ Commessa ${datiCommessa.numero} salvata correttamente!`);
+  filtraCommesse();
+
+  if (stato === "chiusa") {
+    alert(`✅ Commessa ${datiCommessa.numero} CHIUSA (lavori terminati) e salvata nello Storico!`);
+  } else {
+    alert(`✅ Commessa ${datiCommessa.numero} salvata come APERTA (verrà mostrata nello Storico quando verrà chiusa).`);
+  }
 }
 
 function filtraCommesse() {
@@ -380,14 +427,17 @@ function filtraCommesse() {
   const query = (document.getElementById("input-ricerca-commessa")?.value || "").trim().toLowerCase();
   container.innerHTML = "";
 
-  const filtrate = db.commesse.filter(c => 
-    c.clienteNome.toLowerCase().includes(query) ||
-    c.targa.toLowerCase().includes(query) ||
-    c.numero.toLowerCase().includes(query)
+  // Mostra nello Storico SOLO le commesse chiuse (lavori terminati)
+  const filtrate = db.commesse.filter(c =>
+    c.stato === "chiusa" && (
+      c.clienteNome.toLowerCase().includes(query) ||
+      c.targa.toLowerCase().includes(query) ||
+      c.numero.toLowerCase().includes(query)
+    )
   );
 
   if (filtrate.length === 0) {
-    container.innerHTML = `<p class="hint">Nessuna commessa trovata.</p>`;
+    container.innerHTML = `<p class="hint">Nessuna commessa chiusa trovata nello storico.</p>`;
     return;
   }
 
@@ -397,12 +447,13 @@ function filtraCommesse() {
     div.innerHTML = `
       <div class="list-item-info">
         <strong>${escapeHtml(c.numero)}</strong> — Targa: <strong>${escapeHtml(c.targa)}</strong> (${escapeHtml(c.data)})
+        <span class="status-pill status-chiusa">CHIUSA</span>
         <div class="list-item-sub">Cliente: <b>${escapeHtml(c.clienteNome)}</b> | Veicolo: ${escapeHtml(c.veicolo || "-")} | Gruppo Frigo: ${escapeHtml(c.gruppoFrigo || "-")} | Km: ${escapeHtml(c.km || "-")}</div>
         <div class="list-item-sub">Guasto: ${escapeHtml(c.guasto || "Non specificato")} (${(c.righe || []).length} voci)</div>
       </div>
       <div class="btn-row">
-        <button class="btn btn-primary" onclick="apriCommessa('${c.id}')">✏️ Apri / Modifica</button>
-        <button class="btn btn-danger" onclick="eliminaCommessa('${c.id}')">🗑️</button>
+        <button type="button" class="btn btn-primary" onclick="apriCommessa('${c.id}')">✏️ Apri / Modifica</button>
+        <button type="button" class="btn btn-danger" onclick="eliminaCommessa('${c.id}')">🗑️</button>
       </div>
     `;
     container.appendChild(div);
@@ -416,6 +467,11 @@ function apriCommessa(id) {
   commessaCorrenteId = c.id;
   document.getElementById("comm-numero").value = c.numero;
   document.getElementById("comm-data").value = c.data;
+  if (document.getElementById("comm-stato")) {
+    document.getElementById("comm-stato").value = c.stato === "chiusa" ? "chiusa" : "aperta";
+  }
+  aggiornaStatoCommessaUI();
+
   document.getElementById("comm-cliente-nome").value = c.clienteNome || "";
   document.getElementById("comm-cliente-tel").value = c.clienteTel || c.clienteContatto || "";
   document.getElementById("comm-cliente-email").value = c.clienteEmail || "";
@@ -522,7 +578,7 @@ function renderListaClienti() {
     const interventiCliente = db.commesse.filter(comm => comm.clienteNome.toLowerCase() === cli.nome.toLowerCase());
     
     const listaInterventiHtml = interventiCliente.length > 0
-      ? interventiCliente.map(i => `• <b>${escapeHtml(i.numero)}</b> (${escapeHtml(i.data)}) - Targa <b>${escapeHtml(i.targa)}</b>: ${escapeHtml(i.guasto || "Intervento")} <a href="#" onclick="apriCommessa('${i.id}'); return false;">[Apri]</a>`).join("<br>")
+      ? interventiCliente.map(i => `• <b>${escapeHtml(i.numero)}</b> (${escapeHtml(i.data)}) - Targa <b>${escapeHtml(i.targa)}</b> [${i.stato === "chiusa" ? "Chiusa" : "Aperta"}]: ${escapeHtml(i.guasto || "Intervento")} <a href="#" onclick="apriCommessa('${i.id}'); return false;">[Apri]</a>`).join("<br>")
       : "<i>Nessun intervento registrato</i>";
 
     const div = document.createElement("div");
@@ -535,7 +591,7 @@ function renderListaClienti() {
           <strong>${escapeHtml(cli.nome)}</strong>
           <div class="list-item-sub">📞 ${escapeHtml(cli.telefono || "-")} | ✉️ ${escapeHtml(cli.email || "-")} | P.IVA: ${escapeHtml(cli.piva || "-")} | CF: ${escapeHtml(cli.cf || "-")} | 📍 ${escapeHtml(cli.indirizzo || cli.dati || "-")}</div>
         </div>
-        <button class="btn btn-small" onclick="usaClienteInNuovaCommessa('${cli.id}')">+ Nuova Commessa</button>
+        <button type="button" class="btn btn-small" onclick="usaClienteInNuovaCommessa('${cli.id}')">+ Nuova Commessa</button>
       </div>
       <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #cbd5e1; font-size:0.85rem;">
         <strong>Storico Interventi (${interventiCliente.length}):</strong><br>
