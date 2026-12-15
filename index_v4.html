@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Gestionale Officina & Commesse</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- BARRA SUPERIORE -->
+  <header class="app-header no-print">
+    <h1>🔧 Gestionale Commesse</h1>
+    <div style="display:flex; align-items:center; gap:8px;">
+      <span id="badge-sync" class="sync-badge" title="Stato sincronizzazione">⚪ Locale</span>
+      <button type="button" class="btn-icon" onclick="apriImpostazioni()" title="Impostazioni Azienda, API e Cloud">⚙️</button>
+    </div>
+  </header>
+
+  <!-- MENU A SCHEDE: CLIENTI, COMMESSA, STORICO -->
+  <nav class="tab-bar no-print">
+    <button type="button" class="tab-btn" data-sez="clienti" onclick="mostraSezione('clienti')">👥 Clienti</button>
+    <button type="button" class="tab-btn active" data-sez="commessa" onclick="mostraSezione('commessa')">📝 Commessa</button>
+    <button type="button" class="tab-btn" data-sez="archivio" onclick="mostraSezione('archivio')">🔍 Storico</button>
+  </nav>
+
+  <!-- =========================================================
+       SEZIONE 1: CREAZIONE / MODIFICA COMMESSA
+       ========================================================= -->
+  <main id="sez-commessa" class="container compact-layout">
+
+    <!-- INTESTAZIONE AZIENDA + NUMERO PROGRESSIVO + STATO -->
+    <div class="card modello-header compact-card">
+      <div class="azienda-box" id="box-intestazione-azienda"></div>
+      <div class="commessa-meta">
+        <div class="badge-anno">COMMESSA N° <input type="text" id="comm-numero" class="input-inline bold" style="width: 105px;"></div>
+        <div>Data: <input type="date" id="comm-data" class="input-inline"></div>
+        <div class="no-print">
+          Stato:
+          <select id="comm-stato" class="input-inline" onchange="aggiornaStatoCommessaUI()">
+            <option value="aperta">Aperta</option>
+            <option value="chiusa">Chiusa (Lavori terminati)</option>
+          </select>
+        </div>
+        <div id="print-stato-badge" class="print-only-stato"></div>
+      </div>
+    </div>
+
+    <!-- DATI CLIENTE E DATI MEZZO SEPARATI E COMPATTI -->
+    <div class="split-2">
+      <!-- BOX CLIENTE -->
+      <div class="card compact-card">
+        <div class="card-title-row">
+          <h3>👤 Dati Cliente</h3>
+          <select id="select-cliente-rapido" class="no-print" onchange="selezionaClienteEsistente(this.value)">
+            <option value="">-- Seleziona cliente salvato --</option>
+          </select>
+        </div>
+
+        <div class="grid-2 compact-grid">
+          <div class="form-group">
+            <label>Cliente *</label>
+            <input type="text" id="comm-cliente-nome" placeholder="Es. Trasporti Rossi Srl">
+            <span class="print-only-val" data-for="comm-cliente-nome"></span>
+          </div>
+          <div class="form-group">
+            <label>Telefono</label>
+            <input type="text" id="comm-cliente-tel" placeholder="Es. 333 1234567">
+            <span class="print-only-val" data-for="comm-cliente-tel"></span>
+          </div>
+          <div class="form-group">
+            <label>Email</label>
+            <input type="email" id="comm-cliente-email" placeholder="Es. info@trasportirossi.it">
+            <span class="print-only-val" data-for="comm-cliente-email"></span>
+          </div>
+          <div class="form-group">
+            <label>P.IVA</label>
+            <input type="text" id="comm-cliente-piva" placeholder="Es. 01234567890">
+            <span class="print-only-val" data-for="comm-cliente-piva"></span>
+          </div>
+          <div class="form-group">
+            <label>Codice Fiscale</label>
+            <input type="text" id="comm-cliente-cf" placeholder="Es. RSSMRA80A01B157X">
+            <span class="print-only-val" data-for="comm-cliente-cf"></span>
+          </div>
+          <div class="form-group form-group-address">
+            <label>Indirizzo</label>
+            <input type="text" id="comm-cliente-indirizzo" placeholder="Es. Via Roma 10, Brescia">
+            <span class="print-only-val print-address" data-for="comm-cliente-indirizzo"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOX MEZZO -->
+      <div class="card compact-card">
+        <div class="card-title-row">
+          <h3>🚛 Dati Mezzo</h3>
+        </div>
+
+        <div class="grid-2 compact-grid">
+          <div class="form-group">
+            <label>Modello Veicolo</label>
+            <input type="text" id="comm-veicolo" placeholder="Es. Iveco Stralis">
+            <span class="print-only-val" data-for="comm-veicolo"></span>
+          </div>
+          <div class="form-group">
+            <label>Gruppo Frigo</label>
+            <input type="text" id="comm-gruppo-frigo" placeholder="Es. Thermo King SLXi 300">
+            <span class="print-only-val" data-for="comm-gruppo-frigo"></span>
+          </div>
+        </div>
+
+        <!-- TARGA + CHILOMETRI CON SCANSIONE FOTO / GALLERIA -->
+        <div class="grid-2 compact-grid">
+          <div class="form-group targa-row" style="margin-bottom:0;">
+            <div style="flex: 1; min-width: 0;">
+              <label>Targa Mezzo *</label>
+              <input type="text" id="comm-targa" class="input-targa" placeholder="AA 000 BB">
+              <span class="print-only-val print-targa" data-for="comm-targa"></span>
+            </div>
+            <div class="foto-actions no-print">
+              <button type="button" class="btn btn-cam btn-xs" onclick="avviaScansione('targa', 'camera')">📷</button>
+              <button type="button" class="btn btn-gal btn-xs" onclick="avviaScansione('targa', 'galleria')">🖼️</button>
+            </div>
+          </div>
+
+          <div class="form-group targa-row" style="margin-bottom:0;">
+            <div style="flex: 1; min-width: 0;">
+              <label>Chilometri (Km)</label>
+              <input type="number" step="1" min="0" id="comm-km" placeholder="Es. 425000">
+              <span class="print-only-val" data-for="comm-km"></span>
+            </div>
+            <div class="foto-actions no-print">
+              <button type="button" class="btn btn-cam btn-xs" onclick="avviaScansione('km', 'camera')">📷</button>
+              <button type="button" class="btn btn-gal btn-xs" onclick="avviaScansione('km', 'galleria')">🖼️</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TIPOLOGIA DI GUASTO -->
+        <div class="form-group" style="margin-top:6px; margin-bottom:0;">
+          <label>Tipologia di Guasto / Intervento Segnalato</label>
+          <textarea id="comm-guasto" rows="2" placeholder="Descrivi il guasto riscontrato o richiesto dal cliente..."></textarea>
+          <span class="print-only-val print-multiline" data-for="comm-guasto"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACQUISIZIONE RAPIDA DA FOTO (ARTICOLO SINGOLO O BOLLA MULTI-RIGA) -->
+    <div class="card scan-panel compact-card no-print">
+      <h3>📸 Inserimento Rapido da Fotocamera o Galleria</h3>
+      <p class="hint">Leggi codice/descrizione da etichetta ricambio oppure importa un'intera bolla fornitore.</p>
+
+      <div class="scan-grid">
+        <div class="scan-box">
+          <strong>1. Singolo Articolo / Etichetta</strong>
+          <div class="btn-row">
+            <button type="button" class="btn btn-cam" onclick="avviaScansione('articolo', 'camera')">📷 Foto</button>
+            <button type="button" class="btn btn-gal" onclick="avviaScansione('articolo', 'galleria')">🖼️ Galleria</button>
+          </div>
+        </div>
+        <div class="scan-box">
+          <strong>2. Bolla Fornitore (Più Articoli)</strong>
+          <div class="btn-row">
+            <button type="button" class="btn btn-cam" onclick="avviaScansione('bolla', 'camera')">📷 Foto Bolla</button>
+            <button type="button" class="btn btn-gal" onclick="avviaScansione('bolla', 'galleria')">🖼️ Galleria</button>
+          </div>
+        </div>
+      </div>
+      <div id="stato-ocr" class="ocr-status hidden">⏳ Analisi immagine in corso...</div>
+    </div>
+
+    <!-- TABELLA MATERIALI E MANODOPERA COMPATTA -->
+    <div class="card compact-card">
+      <div class="card-title-row">
+        <h3>🛠️ Materiali Impiegati & Manodopera</h3>
+        <button type="button" class="btn btn-small no-print" onclick="aggiungiRigaVuota()">+ Riga</button>
+      </div>
+
+      <div class="table-responsive">
+        <table id="tabella-righe" class="compact-table">
+          <thead>
+            <tr>
+              <th style="width: 18%;">Codice</th>
+              <th style="width: 44%;">Descrizione Articolo / Lavoro</th>
+              <th style="width: 14%;">Q.tà</th>
+              <th style="width: 18%;">Unità</th>
+              <th class="no-print" style="width: 6%;"></th>
+            </tr>
+          </thead>
+          <tbody id="tbody-righe"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- NOTE FINALI E SALVATAGGIO -->
+    <div class="card compact-card">
+      <div class="form-group">
+        <label>Note Tecniche / Lavori Eseguiti</label>
+        <textarea id="comm-note" rows="2" placeholder="Es. Prova tenuta azoto OK, ricarica gas R452A..."></textarea>
+        <span class="print-only-val print-multiline" data-for="comm-note"></span>
+      </div>
+
+      <div class="action-bar no-print">
+        <button type="button" class="btn btn-primary" onclick="salvaCommessa()">💾 Salva Commessa</button>
+        <button type="button" class="btn btn-success" onclick="chiudiCommessaCompletata()">✅ Chiudi Commessa</button>
+        <button type="button" class="btn btn-secondary" onclick="preparaEStampa()">🖨️ Stampa / PDF</button>
+        <button type="button" class="btn btn-outline" onclick="nuovaCommessaVuota()">📄 Nuova</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       SEZIONE 2: STORICO COMMESSE CHIUSE (RAGGRUPPATE PER CLIENTE)
+       ========================================================= -->
+  <section id="sez-archivio" class="container hidden no-print">
+    <div class="card">
+      <div class="card-title-row">
+        <div>
+          <h3>🔍 Storico Commesse Chiuse</h3>
+          <small class="hint">Commessa chiusa per cliente: sotto ogni cliente compaiono tutti i suoi interventi chiusi.</small>
+        </div>
+        <button type="button" class="btn btn-small" onclick="sincronizzaDaCloud(true)">🔄 Aggiorna da Google</button>
+      </div>
+      <input type="text" id="input-ricerca-commessa" onkeyup="filtraCommesse()" placeholder="Cerca per Cliente, Targa o Numero Commessa (es. 2026-001)...">
+      <div id="lista-commesse" class="list-container"></div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       SEZIONE 3: GESTIONE ANAGRAFICA CLIENTI & INTERVENTI APERTI
+       ========================================================= -->
+  <section id="sez-clienti" class="container hidden no-print">
+    <div class="card">
+      <div class="card-title-row">
+        <h3>👥 Nuovo Cliente / Biglietto da Visita</h3>
+        <div class="btn-row">
+          <button type="button" class="btn btn-cam" onclick="avviaScansione('cliente', 'camera')">📷 Foto Biglietto</button>
+          <button type="button" class="btn btn-gal" onclick="avviaScansione('cliente', 'galleria')">🖼️ Galleria</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Cliente *</label>
+          <input type="text" id="cli-nome" placeholder="Nome o Ragione Sociale">
+        </div>
+        <div class="form-group">
+          <label>Telefono</label>
+          <input type="text" id="cli-tel" placeholder="Telefono o Cellulare">
+        </div>
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="cli-email" placeholder="Email">
+        </div>
+        <div class="form-group">
+          <label>P.IVA</label>
+          <input type="text" id="cli-piva" placeholder="Partita IVA">
+        </div>
+        <div class="form-group">
+          <label>Codice Fiscale</label>
+          <input type="text" id="cli-cf" placeholder="Codice Fiscale">
+        </div>
+        <div class="form-group">
+          <label>Indirizzo</label>
+          <input type="text" id="cli-indirizzo" placeholder="Via, CAP, Città">
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary" onclick="salvaClienteManuale()">💾 Salva Cliente in Rubrica</button>
+    </div>
+
+    <div class="card">
+      <h3>📋 Elenco Clienti & Interventi Aperti</h3>
+      <input type="text" id="input-ricerca-cliente" onkeyup="renderListaClienti()" placeholder="Filtra cliente per nome o telefono...">
+      <div id="lista-clienti" class="list-container"></div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       MODALE IMPOSTAZIONI (AZIENDA, API KEY, GOOGLE SHEETS, BACKUP)
+       ========================================================= -->
+  <div id="modal-impostazioni" class="modal hidden no-print">
+    <div class="modal-content">
+      <div class="card-title-row">
+        <h3>⚙️ Configurazione Modello & Cloud</h3>
+        <button type="button" class="btn-icon" onclick="chiudiImpostazioni()">✖</button>
+      </div>
+
+      <div class="form-group">
+        <label>Intestazione Tua Azienda (Fissa su tutte le commesse)</label>
+        <textarea id="set-intestazione" rows="4" placeholder="Nome Officina&#10;Via ... - Città&#10;Tel: ... - P.IVA: ..."></textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Chiave API Google Gemini (Gratuita per lettura foto)</label>
+        <input type="password" id="set-apikey" placeholder="Incolla qui la tua API Key AIza...">
+      </div>
+
+      <div class="form-group">
+        <label>URL Sincronizzazione Google Sheets (termina con /exec)</label>
+        <input type="text" id="set-syncurl" placeholder="https://script.google.com/macros/s/.../exec">
+      </div>
+
+      <button type="button" class="btn btn-primary" style="width:100%;" onclick="salvaImpostazioni()">💾 Salva Impostazioni</button>
+      <button type="button" class="btn btn-secondary" style="width:100%; margin-top:8px;" onclick="sincronizzaDaCloud(true)">🔄 Sincronizza Ora con Google Sheets</button>
+
+      <hr style="margin:14px 0; border:0; border-top:1px solid #cbd5e1;">
+      <h4>📦 Backup Manuale di Sicurezza (JSON)</h4>
+      <div class="btn-row">
+        <button type="button" class="btn btn-outline" style="flex:1;" onclick="esportaBackup()">⬇️ Esporta File</button>
+        <button type="button" class="btn btn-outline" style="flex:1;" onclick="document.getElementById('file-import').click()">⬆️ Ripristina File</button>
+        <input type="file" id="file-import" accept=".json" class="hidden" onchange="importaBackup(event)">
+      </div>
+    </div>
+  </div>
+
+  <!-- INPUT FILE NASCOSTI PER FOTOCAMERA E GALLERIA ANDROID -->
+  <input type="file" id="input-camera" accept="image/*" capture="environment" class="hidden" onchange="gestisciImmagineSelezionata(event)">
+  <input type="file" id="input-galleria" accept="image/*" class="hidden" onchange="gestisciImmagineSelezionata(event)">
+
+  <script src="app.js"></script>
+</body>
+</html>
