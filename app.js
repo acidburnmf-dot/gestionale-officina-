@@ -41,6 +41,10 @@ window.onload = async () => {
   }
 };
 
+window.addEventListener("afterprint", () => {
+  pulisciStatoStampa();
+});
+
 function caricaDBLocale() {
   const salvato = localStorage.getItem("gestionale_officina_db");
   if (salvato) {
@@ -165,6 +169,52 @@ function mostraSezione(nome) {
 }
 
 // =========================================================
+// STAMPA / PDF: NASCONDE CAMPI VUOTI E FORMATTA INDIRIZZO
+// =========================================================
+function preparaStampaCampi() {
+  document.body.classList.add("printing");
+  const mainEl = document.getElementById("sez-commessa");
+  if (!mainEl) return;
+
+  mainEl.querySelectorAll(".form-group").forEach(group => {
+    group.classList.remove("print-empty");
+    const ctrl = group.querySelector("input, textarea");
+    const span = group.querySelector(".print-only-val");
+    if (!ctrl || !span) return;
+
+    const val = (ctrl.value || "").trim();
+    if (!val) {
+      span.textContent = "";
+      group.classList.add("print-empty");
+    } else {
+      span.textContent = ctrl.id === "comm-targa" ? val.toUpperCase() : val;
+    }
+  });
+
+  document.querySelectorAll("#tbody-righe tr").forEach(tr => {
+    tr.classList.remove("print-empty-row");
+    const cod = (tr.querySelector(".riga-cod")?.value || "").trim();
+    const desc = (tr.querySelector(".riga-desc")?.value || "").trim();
+    const qta = (tr.querySelector(".riga-qta")?.value || "").trim();
+    if (!cod && !desc && (!qta || parseFloat(qta) === 0)) {
+      tr.classList.add("print-empty-row");
+    }
+  });
+}
+
+function pulisciStatoStampa() {
+  document.body.classList.remove("printing");
+  document.querySelectorAll(".print-empty").forEach(el => el.classList.remove("print-empty"));
+  document.querySelectorAll(".print-empty-row").forEach(el => el.classList.remove("print-empty-row"));
+}
+
+function preparaEStampa() {
+  preparaStampaCampi();
+  window.print();
+  setTimeout(pulisciStatoStampa, 600);
+}
+
+// =========================================================
 // STATO COMMESSA (APERTA / CHIUSA)
 // =========================================================
 function aggiornaStatoCommessaUI() {
@@ -189,7 +239,7 @@ async function chiudiCommessaCompletata() {
 function generaProssimoNumeroCommessa() {
   const annoCorrente = new Date().getFullYear().toString();
   const commesseAnno = db.commesse.filter(c => c.numero && c.numero.startsWith(annoCorrente + "-"));
-  
+
   let maxProg = 0;
   commesseAnno.forEach(c => {
     const parti = c.numero.split("-");
@@ -223,7 +273,7 @@ function nuovaCommessaVuota() {
   if (document.getElementById("comm-km")) document.getElementById("comm-km").value = "";
   document.getElementById("comm-guasto").value = "";
   document.getElementById("comm-note").value = "";
-  
+
   righeCorrenti = [];
   renderTabellaRighe();
 }
@@ -237,18 +287,25 @@ function renderTabellaRighe() {
 
   righeCorrenti.forEach((riga, index) => {
     const unitaVal = UNITA_MISURA.includes(riga.unita) ? riga.unita : "pezzi";
-    const optionsUnita = UNITA_MISURA.map(u => 
+    const optionsUnita = UNITA_MISURA.map(u =>
       `<option value="${u}" ${unitaVal === u ? "selected" : ""}>${u}</option>`
     ).join("");
 
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td><input type="text" value="${escapeHtml(riga.codice)}" onchange="aggiornaCampoRiga(${index}, 'codice', this.value)" placeholder="Cod."></td>
-      <td><input type="text" value="${escapeHtml(riga.descrizione)}" onchange="aggiornaCampoRiga(${index}, 'descrizione', this.value)" placeholder="Descrizione"></td>
       <td>
-        <input type="number" step="any" value="${riga.quantita}" 
+        <input type="text" class="riga-cod" value="${escapeHtml(riga.codice)}" onchange="aggiornaCampoRiga(${index}, 'codice', this.value)" placeholder="Cod.">
+        <span class="print-only-val">${escapeHtml(riga.codice)}</span>
+      </td>
+      <td>
+        <input type="text" class="riga-desc" value="${escapeHtml(riga.descrizione)}" onchange="aggiornaCampoRiga(${index}, 'descrizione', this.value)" placeholder="Descrizione">
+        <span class="print-only-val">${escapeHtml(riga.descrizione)}</span>
+      </td>
+      <td>
+        <input type="number" step="any" class="riga-qta" value="${riga.quantita}"
                onfocus="this.dataset.vecchioValore = this.value"
                onchange="richiediConfermaQuantita(${index}, this)">
+        <span class="print-only-val">${escapeHtml(riga.quantita)}</span>
       </td>
       <td>
         <select class="hide-on-print" onchange="aggiornaCampoRiga(${index}, 'unita', this.value)">
@@ -310,11 +367,11 @@ function inserisciOSommaArticolo(nuovoArt) {
   const codNorm = (nuovoArt.codice || "").trim().toUpperCase();
   const descNorm = (nuovoArt.descrizione || "").trim().toLowerCase();
   const qtaRilevata = parseFloat(nuovoArt.quantita) || 1;
-  const unitaRilevata = UNITA_MISURA.includes((nuovoArt.unita || "").toLowerCase()) 
-    ? nuovoArt.unita.toLowerCase() 
+  const unitaRilevata = UNITA_MISURA.includes((nuovoArt.unita || "").toLowerCase())
+    ? nuovoArt.unita.toLowerCase()
     : "pezzi";
 
-  const esistenteIdx = righeCorrenti.findIndex(r => 
+  const esistenteIdx = righeCorrenti.findIndex(r =>
     (codNorm && r.codice.trim().toUpperCase() === codNorm) ||
     (!codNorm && descNorm && r.descrizione.trim().toLowerCase() === descNorm)
   );
@@ -348,7 +405,7 @@ function inserisciOSommaArticolo(nuovoArt) {
 }
 
 // =========================================================
-// SALVATAGGIO & STORICO (SOLO COMMESSE CHIUSE)
+// SALVATAGGIO & STORICO (PER CLIENTE, SOLO COMMESSE CHIUSE)
 // =========================================================
 async function salvaCommessa(statoForzato = null) {
   const nomeCliente = document.getElementById("comm-cliente-nome").value.trim();
@@ -413,11 +470,12 @@ async function salvaCommessa(statoForzato = null) {
   await salvaDB();
   popolaSelectClienti();
   filtraCommesse();
+  renderListaClienti();
 
   if (stato === "chiusa") {
     alert(`✅ Commessa ${datiCommessa.numero} CHIUSA (lavori terminati) e salvata nello Storico!`);
   } else {
-    alert(`✅ Commessa ${datiCommessa.numero} salvata come APERTA (verrà mostrata nello Storico quando verrà chiusa).`);
+    alert(`✅ Commessa ${datiCommessa.numero} salvata come APERTA (visibile negli Interventi Aperti del cliente).`);
   }
 }
 
@@ -428,33 +486,59 @@ function filtraCommesse() {
   container.innerHTML = "";
 
   // Mostra nello Storico SOLO le commesse chiuse (lavori terminati)
-  const filtrate = db.commesse.filter(c =>
-    c.stato === "chiusa" && (
-      c.clienteNome.toLowerCase().includes(query) ||
-      c.targa.toLowerCase().includes(query) ||
-      c.numero.toLowerCase().includes(query)
-    )
-  );
+  const chiuse = db.commesse.filter(c => c.stato === "chiusa");
 
-  if (filtrate.length === 0) {
+  // Raggruppa per cliente (case-insensitive) e filtra per query su cliente, targa o numero commessa
+  const gruppiMap = new Map();
+  chiuse.forEach(c => {
+    const nome = (c.clienteNome || "Cliente senza nome").trim();
+    const chiave = nome.toLowerCase();
+    const matchIntervento =
+      nome.toLowerCase().includes(query) ||
+      (c.targa || "").toLowerCase().includes(query) ||
+      (c.numero || "").toLowerCase().includes(query);
+
+    if (!query || matchIntervento) {
+      if (!gruppiMap.has(chiave)) {
+        gruppiMap.set(chiave, { nomeCliente: nome, interventi: [] });
+      }
+      gruppiMap.get(chiave).interventi.push(c);
+    }
+  });
+
+  const gruppi = [...gruppiMap.values()].sort((a, b) => a.nomeCliente.localeCompare(b.nomeCliente, "it"));
+
+  if (gruppi.length === 0) {
     container.innerHTML = `<p class="hint">Nessuna commessa chiusa trovata nello storico.</p>`;
     return;
   }
 
-  filtrate.forEach(c => {
+  gruppi.forEach(gruppo => {
     const div = document.createElement("div");
-    div.className = "list-item";
+    div.className = "group-card";
+    const itemsHtml = gruppo.interventi.map(c => `
+      <div class="sub-intervention">
+        <div>
+          <strong>${escapeHtml(c.numero)}</strong> — Targa: <strong>${escapeHtml(c.targa)}</strong> (${escapeHtml(c.data || "-")})
+          <span class="status-pill status-chiusa">CHIUSA</span>
+          <div class="list-item-sub">Veicolo: ${escapeHtml(c.veicolo || "-")} | Gruppo Frigo: ${escapeHtml(c.gruppoFrigo || "-")} | Km: ${escapeHtml(c.km || "-")}</div>
+          <div class="list-item-sub">Guasto: ${escapeHtml(c.guasto || "Non specificato")} (${(c.righe || []).length} voci)</div>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-small" onclick="apriCommessa('${c.id}')">✏️ Apri / Modifica</button>
+          <button type="button" class="btn btn-danger" onclick="eliminaCommessa('${c.id}')">🗑️</button>
+        </div>
+      </div>
+    `).join("");
+
     div.innerHTML = `
-      <div class="list-item-info">
-        <strong>${escapeHtml(c.numero)}</strong> — Targa: <strong>${escapeHtml(c.targa)}</strong> (${escapeHtml(c.data)})
-        <span class="status-pill status-chiusa">CHIUSA</span>
-        <div class="list-item-sub">Cliente: <b>${escapeHtml(c.clienteNome)}</b> | Veicolo: ${escapeHtml(c.veicolo || "-")} | Gruppo Frigo: ${escapeHtml(c.gruppoFrigo || "-")} | Km: ${escapeHtml(c.km || "-")}</div>
-        <div class="list-item-sub">Guasto: ${escapeHtml(c.guasto || "Non specificato")} (${(c.righe || []).length} voci)</div>
+      <div class="group-header">
+        <div>
+          <strong>👤 ${escapeHtml(gruppo.nomeCliente)}</strong>
+          <span class="hint" style="margin-left:6px;">(${gruppo.interventi.length} ${gruppo.interventi.length === 1 ? "intervento chiuso" : "interventi chiusi"})</span>
+        </div>
       </div>
-      <div class="btn-row">
-        <button type="button" class="btn btn-primary" onclick="apriCommessa('${c.id}')">✏️ Apri / Modifica</button>
-        <button type="button" class="btn btn-danger" onclick="eliminaCommessa('${c.id}')">🗑️</button>
-      </div>
+      <div class="group-items">${itemsHtml}</div>
     `;
     container.appendChild(div);
   });
@@ -495,10 +579,11 @@ async function eliminaCommessa(id) {
   db.commesse = db.commesse.filter(c => c.id !== id);
   await salvaDB();
   filtraCommesse();
+  renderListaClienti();
 }
 
 // =========================================================
-// GESTIONE ANAGRAFICA CLIENTI & STORICO INTERVENTI
+// GESTIONE ANAGRAFICA CLIENTI & INTERVENTI APERTI
 // =========================================================
 function popolaSelectClienti() {
   const sel = document.getElementById("select-cliente-rapido");
@@ -564,7 +649,7 @@ function renderListaClienti() {
   const query = (document.getElementById("input-ricerca-cliente")?.value || "").trim().toLowerCase();
   container.innerHTML = "";
 
-  const filtrati = db.clienti.filter(c => 
+  const filtrati = db.clienti.filter(c =>
     c.nome.toLowerCase().includes(query) ||
     (c.telefono && c.telefono.toLowerCase().includes(query))
   );
@@ -575,11 +660,14 @@ function renderListaClienti() {
   }
 
   filtrati.forEach(cli => {
-    const interventiCliente = db.commesse.filter(comm => comm.clienteNome.toLowerCase() === cli.nome.toLowerCase());
-    
-    const listaInterventiHtml = interventiCliente.length > 0
-      ? interventiCliente.map(i => `• <b>${escapeHtml(i.numero)}</b> (${escapeHtml(i.data)}) - Targa <b>${escapeHtml(i.targa)}</b> [${i.stato === "chiusa" ? "Chiusa" : "Aperta"}]: ${escapeHtml(i.guasto || "Intervento")} <a href="#" onclick="apriCommessa('${i.id}'); return false;">[Apri]</a>`).join("<br>")
-      : "<i>Nessun intervento registrato</i>";
+    // Mostra per ogni cliente SOLO le commesse APERTE
+    const interventiAperti = db.commesse.filter(
+      comm => comm.clienteNome.toLowerCase() === cli.nome.toLowerCase() && comm.stato !== "chiusa"
+    );
+
+    const listaInterventiHtml = interventiAperti.length > 0
+      ? interventiAperti.map(i => `• <b>${escapeHtml(i.numero)}</b> (${escapeHtml(i.data || "-")}) - Targa <b>${escapeHtml(i.targa)}</b> <span class="status-pill status-aperta">APERTA</span>: ${escapeHtml(i.guasto || "Intervento")} <a href="#" onclick="apriCommessa('${i.id}'); return false;">[Apri]</a>`).join("<br>")
+      : "<i>Nessun intervento aperto</i>";
 
     const div = document.createElement("div");
     div.className = "list-item";
@@ -594,7 +682,7 @@ function renderListaClienti() {
         <button type="button" class="btn btn-small" onclick="usaClienteInNuovaCommessa('${cli.id}')">+ Nuova Commessa</button>
       </div>
       <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #cbd5e1; font-size:0.85rem;">
-        <strong>Storico Interventi (${interventiCliente.length}):</strong><br>
+        <strong>Interventi Aperti (${interventiAperti.length}):</strong><br>
         ${listaInterventiHtml}
       </div>
     `;
@@ -652,7 +740,7 @@ async function gestisciImmagineSelezionata(event) {
         const kmPulito = String(risultato.km).replace(/[^0-9]/g, "");
         if (kmPulito) document.getElementById("comm-km").value = kmPulito;
       }
-    } 
+    }
     else if (modalitaScansione === "articolo") {
       inserisciOSommaArticolo({
         codice: risultato.codice || "",
@@ -662,7 +750,7 @@ async function gestisciImmagineSelezionata(event) {
         unita: risultato.unita || "pezzi"
       });
       renderTabellaRighe();
-    } 
+    }
     else if (modalitaScansione === "bolla") {
       if (Array.isArray(risultato.articoli) && risultato.articoli.length > 0) {
         risultato.articoli.forEach(art => inserisciOSommaArticolo(art));
@@ -671,7 +759,7 @@ async function gestisciImmagineSelezionata(event) {
       } else {
         alert("Nessun articolo riconosciuto nella bolla.");
       }
-    } 
+    }
     else if (modalitaScansione === "cliente") {
       if (risultato.nome) document.getElementById("cli-nome").value = risultato.nome;
       if (risultato.telefono) document.getElementById("cli-tel").value = risultato.telefono;

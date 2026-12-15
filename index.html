@@ -28,7 +28,7 @@
        SEZIONE 1: CREAZIONE / MODIFICA COMMESSA
        ========================================================= -->
   <main id="sez-commessa" class="container compact-layout">
-    
+
     <!-- INTESTAZIONE AZIENDA + NUMERO PROGRESSIVO + STATO -->
     <div class="card modello-header compact-card">
       <div class="azienda-box" id="box-intestazione-azienda"></div>
@@ -61,26 +61,32 @@
           <div class="form-group">
             <label>Cliente *</label>
             <input type="text" id="comm-cliente-nome" placeholder="Es. Trasporti Rossi Srl">
+            <span class="print-only-val" data-for="comm-cliente-nome"></span>
           </div>
           <div class="form-group">
             <label>Telefono</label>
             <input type="text" id="comm-cliente-tel" placeholder="Es. 333 1234567">
+            <span class="print-only-val" data-for="comm-cliente-tel"></span>
           </div>
           <div class="form-group">
             <label>Email</label>
             <input type="email" id="comm-cliente-email" placeholder="Es. info@trasportirossi.it">
+            <span class="print-only-val" data-for="comm-cliente-email"></span>
           </div>
           <div class="form-group">
             <label>P.IVA</label>
             <input type="text" id="comm-cliente-piva" placeholder="Es. 01234567890">
+            <span class="print-only-val" data-for="comm-cliente-piva"></span>
           </div>
           <div class="form-group">
             <label>Codice Fiscale</label>
             <input type="text" id="comm-cliente-cf" placeholder="Es. RSSMRA80A01B157X">
+            <span class="print-only-val" data-for="comm-cliente-cf"></span>
           </div>
-          <div class="form-group">
+          <div class="form-group form-group-address">
             <label>Indirizzo</label>
             <input type="text" id="comm-cliente-indirizzo" placeholder="Es. Via Roma 10, Brescia">
+            <span class="print-only-val print-address" data-for="comm-cliente-indirizzo"></span>
           </div>
         </div>
       </div>
@@ -95,19 +101,22 @@
           <div class="form-group">
             <label>Modello Veicolo</label>
             <input type="text" id="comm-veicolo" placeholder="Es. Iveco Stralis">
+            <span class="print-only-val" data-for="comm-veicolo"></span>
           </div>
           <div class="form-group">
             <label>Gruppo Frigo</label>
             <input type="text" id="comm-gruppo-frigo" placeholder="Es. Thermo King SLXi 300">
+            <span class="print-only-val" data-for="comm-gruppo-frigo"></span>
           </div>
         </div>
 
         <!-- TARGA + CHILOMETRI CON SCANSIONE FOTO / GALLERIA -->
         <div class="grid-2 compact-grid">
           <div class="form-group targa-row" style="margin-bottom:0;">
-            <div style="flex: 1;">
+            <div style="flex: 1; min-width: 0;">
               <label>Targa Mezzo *</label>
               <input type="text" id="comm-targa" class="input-targa" placeholder="AA 000 BB">
+              <span class="print-only-val print-targa" data-for="comm-targa"></span>
             </div>
             <div class="foto-actions no-print">
               <button type="button" class="btn btn-cam btn-xs" onclick="avviaScansione('targa', 'camera')">📷</button>
@@ -116,9 +125,10 @@
           </div>
 
           <div class="form-group targa-row" style="margin-bottom:0;">
-            <div style="flex: 1;">
+            <div style="flex: 1; min-width: 0;">
               <label>Chilometri (Km)</label>
               <input type="number" step="1" min="0" id="comm-km" placeholder="Es. 425000">
+              <span class="print-only-val" data-for="comm-km"></span>
             </div>
             <div class="foto-actions no-print">
               <button type="button" class="btn btn-cam btn-xs" onclick="avviaScansione('km', 'camera')">📷</button>
@@ -131,6 +141,7 @@
         <div class="form-group" style="margin-top:6px; margin-bottom:0;">
           <label>Tipologia di Guasto / Intervento Segnalato</label>
           <textarea id="comm-guasto" rows="2" placeholder="Descrivi il guasto riscontrato o richiesto dal cliente..."></textarea>
+          <span class="print-only-val print-multiline" data-for="comm-guasto"></span>
         </div>
       </div>
     </div>
@@ -139,7 +150,7 @@
     <div class="card scan-panel compact-card no-print">
       <h3>📸 Inserimento Rapido da Fotocamera o Galleria</h3>
       <p class="hint">Leggi codice/descrizione da etichetta ricambio oppure importa un'intera bolla fornitore.</p>
-      
+
       <div class="scan-grid">
         <div class="scan-box">
           <strong>1. Singolo Articolo / Etichetta</strong>
@@ -187,26 +198,27 @@
       <div class="form-group">
         <label>Note Tecniche / Lavori Eseguiti</label>
         <textarea id="comm-note" rows="2" placeholder="Es. Prova tenuta azoto OK, ricarica gas R452A..."></textarea>
+        <span class="print-only-val print-multiline" data-for="comm-note"></span>
       </div>
 
       <div class="action-bar no-print">
         <button type="button" class="btn btn-primary" onclick="salvaCommessa()">💾 Salva Commessa</button>
         <button type="button" class="btn btn-success" onclick="chiudiCommessaCompletata()">✅ Chiudi Commessa</button>
-        <button type="button" class="btn btn-secondary" onclick="window.print()">🖨️ Stampa / PDF</button>
+        <button type="button" class="btn btn-secondary" onclick="preparaEStampa()">🖨️ Stampa / PDF</button>
         <button type="button" class="btn btn-outline" onclick="nuovaCommessaVuota()">📄 Nuova</button>
       </div>
     </div>
   </main>
 
   <!-- =========================================================
-       SEZIONE 2: STORICO COMMESSE CHIUSE
+       SEZIONE 2: STORICO COMMESSE CHIUSE (RAGGRUPPATE PER CLIENTE)
        ========================================================= -->
   <section id="sez-archivio" class="container hidden no-print">
     <div class="card">
       <div class="card-title-row">
         <div>
           <h3>🔍 Storico Commesse Chiuse</h3>
-          <small class="hint">Vengono mostrate solo le commesse con lavori terminati (stato: Chiusa).</small>
+          <small class="hint">Commessa chiusa per cliente: sotto ogni cliente compaiono tutti i suoi interventi chiusi.</small>
         </div>
         <button type="button" class="btn btn-small" onclick="sincronizzaDaCloud(true)">🔄 Aggiorna da Google</button>
       </div>
@@ -216,7 +228,7 @@
   </section>
 
   <!-- =========================================================
-       SEZIONE 3: GESTIONE ANAGRAFICA CLIENTI
+       SEZIONE 3: GESTIONE ANAGRAFICA CLIENTI & INTERVENTI APERTI
        ========================================================= -->
   <section id="sez-clienti" class="container hidden no-print">
     <div class="card">
@@ -258,7 +270,7 @@
     </div>
 
     <div class="card">
-      <h3>📋 Elenco Clienti & Storico Interventi</h3>
+      <h3>📋 Elenco Clienti & Interventi Aperti</h3>
       <input type="text" id="input-ricerca-cliente" onkeyup="renderListaClienti()" placeholder="Filtra cliente per nome o telefono...">
       <div id="lista-clienti" class="list-container"></div>
     </div>
